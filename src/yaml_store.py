@@ -27,7 +27,12 @@ class YamlStore:
         if not content:
             return default.copy() if default is not None else {}
 
-        data = yaml.safe_load(content)
+        try:
+            data = yaml.safe_load(content)
+        except yaml.parser.ParserError as e:
+            print(f"invalid yaml format: {path}")
+            raise
+        
         if data is None:
             return default.copy() if default is not None else {}
         if not isinstance(data, dict):
