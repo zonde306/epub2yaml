@@ -412,6 +412,9 @@ class AssistantTurn:
 
     content: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
+    # 思考模式下的推理内容（DeepSeek 等）：供应商要求同一条 assistant 消息
+    # 在后续请求中把 reasoning_content 原样回传，否则 400。
+    reasoning_content: str = ""
 
     @property
     def has_tool_calls(self) -> bool:

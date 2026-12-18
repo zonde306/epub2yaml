@@ -970,6 +970,36 @@ class LlmClientTests(unittest.TestCase):
         self.assertFalse(completion.turn.has_tool_calls)
         self.assertEqual(completion.finish_reason, "stop")
 
+    def test_complete_with_tools_accumulates_reasoning_content(self) -> None:
+        """思考模式的 reasoning_content 流式下发，必须按片拼接保存。"""
+        client = OpenAICompatibleStreamModelClient(base_url="http://localhost/v1", model_name="m")
+        chunks = [
+            {"choices": [{"delta": {"reasoning_content": "先想"}}]},
+            {"choices": [{"delta": {"reasoning_content": "一想法"}}]},
+            {"choices": [{"delta": {"content": "好的", "tool_calls": [{"index": 0, "id": "c1", "function": {"name": "read_entry", "arguments": "{}"}}]}}]},
+        ]
+
+        async def fake_chunks(payload):
+            for chunk in chunks:
+                yield chunk
+
+        client._iter_stream_chunks = fake_chunks  # type: ignore[method-assign]
+        completion = asyncio.run(client.complete_with_tools([{"role": "user", "content": "x"}], []))
+
+        self.assertEqual(completion.turn.reasoning_content, "先想一想法")
+        self.assertEqual(completion.turn.tool_calls[0].name, "read_entry")
+
+    def test_complete_with_tools_without_reasoning_leaves_it_empty(self) -> None:
+        client = OpenAICompatibleStreamModelClient(base_url="http://localhost/v1", model_name="m")
+
+        async def fake_chunks(payload):
+            yield {"choices": [{"delta": {"content": "hi"}}]}
+
+        client._iter_stream_chunks = fake_chunks  # type: ignore[method-assign]
+        completion = asyncio.run(client.complete_with_tools([{"role": "user", "content": "x"}], []))
+
+        self.assertEqual(completion.turn.reasoning_content, "")
+
     def test_build_model_client_without_api_key_still_uses_real_client(self) -> None:
         """无 api_key 不应被拦下：很多端点不需要鉴权。"""
         config = AppConfig(

@@ -195,6 +195,10 @@ class ExtractionSession:
         message: dict[str, Any] = {"role": "assistant", "content": turn.content or ""}
         if turn.has_tool_calls:
             message["tool_calls"] = [call.to_message_part() for call in turn.tool_calls]
+        # 思考模式下上游要求把 assistant 轮的 reasoning_content 原样回传，
+        # 缺失会返回 400（"The `reasoning_content` in the thinking mode must be passed back"）。
+        if turn.reasoning_content:
+            message["reasoning_content"] = turn.reasoning_content
         self._append(message)
 
     def append_tool_result(self, *, tool_call_id: str, payload: dict[str, Any]) -> None:

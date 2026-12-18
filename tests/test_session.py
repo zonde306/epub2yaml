@@ -187,6 +187,38 @@ class ToolMessageTests(unittest.TestCase):
 
         self.assertNotIn("tool_calls", session.messages[-1])
 
+    def test_assistant_turn_with_reasoning_carries_it_back(self) -> None:
+        """思考模式：assistant 消息必须原样回传 reasoning_content，否则上游 400。"""
+        session = build_session()
+        session.start(sample_document())
+
+        session.append_assistant(
+            AssistantTurn(content="", tool_calls=[ToolCall(id="c1", name="read_entry", arguments="{}")], reasoning_content="先看看 Alice")
+        )
+
+        message = session.messages[-1]
+        self.assertEqual(message["reasoning_content"], "先看看 Alice")
+        self.assertEqual(message["tool_calls"][0]["function"]["name"], "read_entry")
+
+    def test_assistant_turn_without_reasoning_omits_key(self) -> None:
+        session = build_session()
+        session.start(sample_document())
+
+        session.append_assistant(AssistantTurn(content="完成"))
+
+        self.assertNotIn("reasoning_content", session.messages[-1])
+
+    def test_reasoning_content_survives_persist_restore(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            session = build_session(temp_dir)
+            session.start(sample_document())
+            session.append_assistant(AssistantTurn(content="", reasoning_content="推理过程"))
+            session.persist()
+
+            restored = build_session(temp_dir)
+            self.assertTrue(restored.restore())
+            self.assertEqual(restored.messages[-1]["reasoning_content"], "推理过程")
+
     def test_tool_result_is_json_encoded(self) -> None:
         session = build_session()
         session.start(sample_document())

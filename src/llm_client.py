@@ -95,6 +95,7 @@ class OpenAICompatibleStreamModelClient(StreamModelClient):
         )
         accumulator: dict[int, ToolCallAccumulator] = {}
         content_parts: list[str] = []
+        reasoning_parts: list[str] = []
         usage: dict[str, Any] = {}
         finish_reason = ""
 
@@ -106,6 +107,9 @@ class OpenAICompatibleStreamModelClient(StreamModelClient):
                     content = delta.get("content")
                     if isinstance(content, str) and content:
                         content_parts.append(content)
+                    reasoning = delta.get("reasoning_content")
+                    if isinstance(reasoning, str) and reasoning:
+                        reasoning_parts.append(reasoning)
                     accumulate_tool_call_deltas(accumulator, delta.get("tool_calls"))
                 reason = choice.get("finish_reason")
                 if isinstance(reason, str) and reason:
@@ -115,7 +119,11 @@ class OpenAICompatibleStreamModelClient(StreamModelClient):
                 usage.update(chunk_usage)
 
         return ToolCompletion(
-            turn=AssistantTurn(content="".join(content_parts), tool_calls=finalize_tool_calls(accumulator)),
+            turn=AssistantTurn(
+                content="".join(content_parts),
+                tool_calls=finalize_tool_calls(accumulator),
+                reasoning_content="".join(reasoning_parts),
+            ),
             usage=usage,
             finish_reason=finish_reason,
         )
